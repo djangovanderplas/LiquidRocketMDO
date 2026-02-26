@@ -26,6 +26,7 @@ def build_problem():
     # Trajectory
     ivc.add_output('d_rocket', 85, units='mm')
     ivc.add_output('m_dry', 5, units='kg')
+    ivc.add_output('piston_mass_per_tank', 0.35, units='kg')
 
     model.add_subsystem('ivc', ivc, promotes=['*'])
 
@@ -90,6 +91,7 @@ def print_parameters(prob):
     print("Min SM [-]        :", g('min_static_margin'))
     print("Max SM [-]        :", g('max_static_margin'))
     print("Dry Mass [kg]     :", g('m_dry'))
+    print("Piston/tank [kg]  :", g('piston_mass_per_tank'))
     print("Wet Mass [kg]     :", g('starting_mass'))
 
 if __name__ == "__main__":
