@@ -1,6 +1,6 @@
 import openmdao.api as om
 
-from liquidrocketmdo.components import PropulsionComp, TrajectoryComp
+from liquidrocketmdo.components import MassStructureComp, PropulsionComp, TrajectoryComp
 
 def build_problem():
     # ------------------------------
@@ -25,7 +25,19 @@ def build_problem():
 
     # Trajectory
     ivc.add_output('d_rocket', 85, units='mm')
-    ivc.add_output('m_dry', 5, units='kg')
+
+    # Mass / structure assumptions (simple thin-wall model)
+    ivc.add_output('tank_pressure_factor', 1.2)
+    ivc.add_output('material_density', 2700.0, units='kg/m**3')
+    ivc.add_output('allowable_stress', 160e6, units='Pa')
+    ivc.add_output('safety_factor', 1.5)
+    ivc.add_output('min_wall_thickness', 1.0, units='mm')
+    ivc.add_output('tank_volume_margin', 1.1)
+    ivc.add_output('intertank_length', 0.2, units='m')
+    ivc.add_output('aft_skirt_length', 0.3, units='m')
+    ivc.add_output('nose_length_factor', 4.0)
+    ivc.add_output('fixed_dry_mass', 2.0, units='kg')
+    ivc.add_output('engine_mass_fraction', 0.10)
 
     model.add_subsystem('ivc', ivc, promotes=['*'])
 
@@ -38,7 +50,16 @@ def build_problem():
                         promotes_inputs=['Pc', 'eps', 'MR', 'throat_diam', 'Pamb', 'burn_time'],
                         promotes_outputs=['*'])
 
-    # 3.2 Trajectory
+
+    # 3.2 Mass/Structure
+    model.add_subsystem(
+        'mass_struct',
+        MassStructureComp(),
+        promotes_inputs=['*'],
+        promotes_outputs=['m_dry', 'inertia_xx', 'inertia_yy', 'inertia_zz', 'tank_wall_thickness', 'rocket_length'],
+    )
+
+    # 3.3 Trajectory
     model.add_subsystem(
         'traj',
         TrajectoryComp(),
@@ -90,6 +111,11 @@ def print_parameters(prob):
     print("Min SM [-]        :", g('min_static_margin'))
     print("Max SM [-]        :", g('max_static_margin'))
     print("Dry Mass [kg]     :", g('m_dry'))
+    print("Ixx [kg m2]       :", g('inertia_xx'))
+    print("Iyy [kg m2]       :", g('inertia_yy'))
+    print("Izz [kg m2]       :", g('inertia_zz'))
+    print("Tank wall [m]     :", g('tank_wall_thickness'))
+    print("Rocket length [m] :", g('rocket_length'))
     print("Wet Mass [kg]     :", g('starting_mass'))
 
 if __name__ == "__main__":

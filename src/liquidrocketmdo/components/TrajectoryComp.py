@@ -70,11 +70,11 @@ def _define_engine(thrust, burn_time, mdot_ox, mdot_fuel, Ae, d_rocket, V_tank_S
 
     return engine, engine_length
 
-def _define_rocket(d_rocket, engine_length, engine, m_dry):
+def _define_rocket(d_rocket, engine_length, engine, m_dry, inertia_xx, inertia_yy, inertia_zz):
     rocket = Rocket(
         radius=d_rocket/2,
         mass=m_dry,
-        inertia=(2.321, 2.321, 0.2), #todo: fix this
+        inertia=(inertia_xx, inertia_yy, inertia_zz),
         power_off_drag=0.6,
         power_on_drag=0.6,
         center_of_mass_without_motor=0.9*engine_length,
@@ -109,6 +109,9 @@ class TrajectoryComp(om.ExplicitComponent):
         self.add_input('Ae', val=0.04, units='m**2')
         self.add_input('d_rocket', val=0.1, units='m')
         self.add_input('m_dry', val=10, units='kg')
+        self.add_input('inertia_xx', val=1.0, units='kg*m**2')
+        self.add_input('inertia_yy', val=1.0, units='kg*m**2')
+        self.add_input('inertia_zz', val=0.1, units='kg*m**2')
 
         self.add_output('apogee', val=0.0, units='m')
         self.add_output('t_apogee', val=0.0, units='m')
@@ -138,7 +141,10 @@ class TrajectoryComp(om.ExplicitComponent):
         rocket = _define_rocket(d_rocket=inputs['d_rocket'][0],
                                 engine_length=engine_length,
                                 engine=engine,
-                                m_dry=inputs['m_dry'][0],)
+                                m_dry=inputs['m_dry'][0],
+                                inertia_xx=inputs['inertia_xx'][0],
+                                inertia_yy=inputs['inertia_yy'][0],
+                                inertia_zz=inputs['inertia_zz'][0],)
 
         # rocket.draw()
         # rocket.all_info()
