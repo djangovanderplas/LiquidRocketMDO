@@ -9,10 +9,23 @@ oxidizer_gas = Fluid(name="N2O_g", density=1.9277)
 fuel_liq = Fluid(name="ethanol_l", density=789)
 fuel_gas = Fluid(name="ethanol_g", density=1.59)
 
-def _define_engine(thrust, burn_time, mdot_ox, mdot_fuel, Ae, d_rocket, V_tank_SF=1.5):
-    # Calculate Tank Volume
-    ox_vol = mdot_ox * burn_time / oxidizer_liq.density * V_tank_SF
-    fuel_vol = mdot_fuel * burn_time / fuel_liq.density * V_tank_SF
+def _define_engine(
+    thrust,
+    burn_time,
+    mdot_ox,
+    mdot_fuel,
+    Ae,
+    d_rocket,
+    piston_mass_per_tank,
+    piston_volume_margin=1.02,
+):
+    # Piston tanks are near-fully filled with liquid and a moving piston displaces
+    # pressurant, so only a small geometric volume margin is needed.
+    ox_prop_mass = mdot_ox * burn_time
+    fuel_prop_mass = mdot_fuel * burn_time
+
+    ox_vol = ox_prop_mass / oxidizer_liq.density * piston_volume_margin
+    fuel_vol = fuel_prop_mass / fuel_liq.density * piston_volume_margin
 
     # Calculate Tank Height from Volume
     ox_h = ox_vol / (np.pi * (d_rocket/2) ** 2)
@@ -22,12 +35,13 @@ def _define_engine(thrust, burn_time, mdot_ox, mdot_fuel, Ae, d_rocket, V_tank_S
     ox_tanks_shape = CylindricalTank(radius=d_rocket / 2, height=ox_h, spherical_caps=False)
     fuel_tanks_shape = CylindricalTank(radius=d_rocket / 2, height=fuel_h, spherical_caps=False)
 
-    # Define tanks
+    # Define piston tanks using prescribed mass flow rates. The liquid masses are set
+    # directly from required propellant mass (no blowdown ullage mass factor).
     oxidizer_tank = MassFlowRateBasedTank(
         name="Ox Tank",
         geometry=ox_tanks_shape,
         flux_time=burn_time,
-        initial_liquid_mass=burn_time * mdot_ox*1.1,
+        initial_liquid_mass=ox_prop_mass,
         initial_gas_mass=0,
         liquid_mass_flow_rate_in=0,
         liquid_mass_flow_rate_out=mdot_ox,
@@ -41,7 +55,7 @@ def _define_engine(thrust, burn_time, mdot_ox, mdot_fuel, Ae, d_rocket, V_tank_S
         name="fuel tank",
         geometry=fuel_tanks_shape,
         flux_time=burn_time,
-        initial_liquid_mass=burn_time * mdot_fuel*1.1,
+        initial_liquid_mass=fuel_prop_mass,
         initial_gas_mass=0,
         liquid_mass_flow_rate_in=0,
         liquid_mass_flow_rate_out=mdot_fuel,
@@ -55,7 +69,7 @@ def _define_engine(thrust, burn_time, mdot_ox, mdot_fuel, Ae, d_rocket, V_tank_S
 
     engine = LiquidMotor(
         thrust_source=thrust,
-        dry_mass=0,
+        dry_mass=2.0 * piston_mass_per_tank,
         dry_inertia=(0, 0, 0),
         nozzle_radius=r_e,
         center_of_dry_mass_position=0,
@@ -109,6 +123,7 @@ class TrajectoryComp(om.ExplicitComponent):
         self.add_input('Ae', val=0.04, units='m**2')
         self.add_input('d_rocket', val=0.1, units='m')
         self.add_input('m_dry', val=10, units='kg')
+        self.add_input('piston_mass_per_tank', val=0.35, units='kg')
 
         self.add_output('apogee', val=0.0, units='m')
         self.add_output('t_apogee', val=0.0, units='m')
@@ -131,7 +146,8 @@ class TrajectoryComp(om.ExplicitComponent):
                                                mdot_ox=inputs['mdot_ox'][0],
                                                mdot_fuel=inputs['mdot_fuel'][0],
                                                Ae=inputs['Ae'][0],
-                                               d_rocket=inputs['d_rocket'][0])
+                                               d_rocket=inputs['d_rocket'][0],
+                                               piston_mass_per_tank=inputs['piston_mass_per_tank'][0])
         # engine.all_info()
 
         # Define Rocket
